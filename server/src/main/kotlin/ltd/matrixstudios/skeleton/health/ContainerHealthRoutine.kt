@@ -1,5 +1,6 @@
 package ltd.matrixstudios.skeleton.health
 
+import com.github.dockerjava.api.exception.NotFoundException
 import ltd.matrixstudios.skeleton.deployment.container.DockerContainerManager
 import ltd.matrixstudios.skeleton.log
 import ltd.matrixstudios.skeleton.sync.ContainerBindingService
@@ -9,31 +10,21 @@ import kotlin.concurrent.thread
 
 object ContainerHealthRoutine
 {
+    private const val HOSTED_SERVER_LABEL = "skeleton.server"
+
     private lateinit var healthThread: Thread
 
     fun start()
     {
-        healthThread = thread {
-            while (true) {
-                log("[Health] Checking all containers for a health report.")
-                val servers = ContainerBindingService.getAllContainerEntries()
-
-                for (entry in servers)
+        healthThread = thread(name = "Skeleton - Health Thread") {
+            while (true)
+            {
+                try
                 {
-                    kotlin.runCatching {
-                        val containerState = DockerContainerManager.getContainerInspection(entry.key).ContainerState()
-
-                        if (containerState.running != true)
-                        {
-                            ContainerBindingService.deleteContainerId(entry.key)
-                            DockerContainerManager.deleteContainer(entry.key)
-
-                            log("[Health] Removed container ${entry.key} from Redis and the active Docker container pool.")
-                        }
-                    }.onFailure {
-                        ContainerBindingService.deleteContainerId(entry.key)
-                        log("[Health] Removed container ${entry.key} from Redis because it was not a Docker container.")
-                    }
+                    pruneStoppedReplicas()
+                } catch (exception: Exception)
+                {
+                    log("[Health] Health check failed, retrying next cycle: ${exception.message}")
                 }
 
                 try
@@ -41,12 +32,44 @@ object ContainerHealthRoutine
                     sleep(TimeUnit.SECONDS.toMillis(30L))
                 } catch (e: InterruptedException)
                 {
-                    e.printStackTrace()
                     return@thread
                 }
             }
         }
+    }
 
-        healthThread.name = "Skeleton - Health Thread"
+    private fun pruneStoppedReplicas()
+    {
+        log("[Health] Checking all containers for a health report.")
+
+        for ((templateId, containerIds) in ContainerBindingService.getBoundContainerIds())
+        {
+            for (containerId in containerIds)
+            {
+                val inspection = try
+                {
+                    DockerContainerManager.getContainerInspection(containerId)
+                } catch (exception: NotFoundException)
+                {
+                    ContainerBindingService.removeContainerId(templateId, containerId)
+                    log("[Health] Removed container $containerId from Redis because it was not a Docker container.")
+                    continue
+                }
+
+                if (inspection.config?.labels?.containsKey(HOSTED_SERVER_LABEL) == true)
+                {
+                    ContainerBindingService.removeContainerId(templateId, containerId)
+                    continue
+                }
+
+                if (inspection.state?.running != true)
+                {
+                    ContainerBindingService.removeContainerId(templateId, containerId)
+                    DockerContainerManager.deleteContainer(containerId)
+
+                    log("[Health] Removed container $containerId from Redis and the active Docker container pool.")
+                }
+            }
+        }
     }
 }

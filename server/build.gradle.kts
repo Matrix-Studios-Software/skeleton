@@ -9,7 +9,6 @@ plugins {
 }
 
 dependencies {
-    // ktor libraries
     implementation("io.ktor:ktor-server-content-negotiation-jvm")
     implementation("io.ktor:ktor-server-core-jvm")
     implementation("io.ktor:ktor-serialization-kotlinx-json-jvm")
@@ -19,22 +18,17 @@ dependencies {
     implementation("io.ktor:ktor-server-netty-jvm")
     implementation("io.ktor:ktor-server-call-logging-jvm")
     implementation("io.ktor:ktor-server-metrics-jvm")
+    implementation("io.ktor:ktor-server-status-pages-jvm")
     implementation("ch.qos.logback:logback-classic:$logback_version")
-
-    // docker
     implementation("com.github.docker-java:docker-java-transport-okhttp:3.3.4")
-
-    // gson
     implementation("com.google.code.gson:gson:2.10.1")
-
-    // databases
     implementation("redis.clients:jedis:2.8.0")
-
-    // amber
+    implementation("org.jetbrains.exposed:exposed-core:0.47.0")
+    implementation("org.jetbrains.exposed:exposed-jdbc:0.47.0")
+    implementation("com.zaxxer:HikariCP:5.1.0")
+    implementation("org.postgresql:postgresql:42.7.1")
     implementation("com.github.98ping:amber:0736407e62")
     implementation("com.github.Carleslc.Simple-YAML:Simple-Yaml:1.8.4")
-
-    // tests
     testImplementation("io.ktor:ktor-server-tests-jvm")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:$kotlin_version")
 

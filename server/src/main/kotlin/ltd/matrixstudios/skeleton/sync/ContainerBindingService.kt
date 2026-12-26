@@ -1,5 +1,6 @@
 package ltd.matrixstudios.skeleton.sync
 
+import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import ltd.matrixstudios.skeleton.GSON
 import ltd.matrixstudios.skeleton.deployment.container.wrapper.ContainerData
@@ -8,19 +9,16 @@ import java.lang.reflect.Type
 
 object ContainerBindingService
 {
+    private const val BINDINGS_KEY = "skeleton:container-bindings:"
+
     private val type: Type =
         object : TypeToken<MutableMap<String, ContainerData>>()
         {}.type
 
-    fun getAllContainerEntries(): MutableMap<String, ContainerData> = RedisDatabaseManager.useThenClose { jedis ->
-        val result = mutableMapOf<String, ContainerData>()
-        val map = jedis.hgetAll("skeleton:container-bindings:")
-
-        map.entries.forEach {
-            result[it.key] = GSON.fromJson(it.value, ContainerData::class.java)
+    fun getBoundContainerIds(): Map<String, Set<String>> = RedisDatabaseManager.useThenClose { jedis ->
+        jedis.hgetAll(BINDINGS_KEY).mapValues { (_, value) ->
+            JsonParser.parseString(value).takeIf { it.isJsonObject }?.asJsonObject?.keySet()?.toSet() ?: emptySet()
         }
-
-        return@useThenClose result
     }
 
     private fun getContainerIdsFromTemplate(templateId: String): MutableMap<String, ContainerData> =
@@ -29,7 +27,7 @@ object ContainerBindingService
 
             val list = GSON.fromJson<MutableMap<String, ContainerData>>(
                 jedis.hget(
-                    "skeleton:container-bindings:",
+                    BINDINGS_KEY,
                     templateId.lowercase()
                 ),
                 type
@@ -43,12 +41,31 @@ object ContainerBindingService
         }
 
     fun deleteContainerId(templateId: String): Long = RedisDatabaseManager.useThenClose { jedis ->
-        jedis.hdel("skeleton:container-bindings:", templateId.lowercase())
+        jedis.hdel(BINDINGS_KEY, templateId.lowercase())
+    }
+
+    fun removeContainerId(templateId: String, containerId: String) = RedisDatabaseManager.useThenClose { jedis ->
+        val field = templateId.lowercase()
+        val bindings = jedis.hget(BINDINGS_KEY, field)
+            ?.let { JsonParser.parseString(it) }
+            ?.takeIf { it.isJsonObject }
+            ?.asJsonObject
+            ?: return@useThenClose
+
+        bindings.remove(containerId)
+
+        if (bindings.size() == 0)
+        {
+            jedis.hdel(BINDINGS_KEY, field)
+        } else
+        {
+            jedis.hset(BINDINGS_KEY, field, GSON.toJson(bindings))
+        }
     }
 
     fun addContainerId(templateId: String, data: ContainerData): Long = RedisDatabaseManager.useThenClose { jedis ->
         jedis.hset(
-            "skeleton:container-bindings:",
+            BINDINGS_KEY,
             templateId.lowercase(),
             GSON.toJson(
                 getContainerIdsFromTemplate(templateId).also {

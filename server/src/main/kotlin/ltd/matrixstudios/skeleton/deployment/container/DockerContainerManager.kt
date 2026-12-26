@@ -3,6 +3,7 @@ package ltd.matrixstudios.skeleton.deployment.container
 import com.github.dockerjava.api.command.InspectContainerResponse
 import com.github.dockerjava.api.model.Container
 import com.github.dockerjava.api.model.ExposedPort
+import com.github.dockerjava.api.model.HostConfig
 import com.github.dockerjava.api.model.Ports
 import ltd.matrixstudios.skeleton.config
 import ltd.matrixstudios.skeleton.deployment.DeploymentService
@@ -34,18 +35,20 @@ object DockerContainerManager
 
     fun createAndInitiateContainer(imageId: String, deploymentTemplate: DeploymentTemplate? = null, request: DeploymentRequest? = null)
     {
-        val portBindings = mutableMapOf<Int, Int>()
         val ports = Ports()
+        val exposedPorts = mutableListOf<ExposedPort>()
 
         if (request != null)
         {
-            ports.bind(ExposedPort.tcp(request.exposedPort), Ports.Binding.bindPort(request.bindedPort))
-            portBindings[request.exposedPort] = request.bindedPort
+            val exposedPort = ExposedPort.tcp(request.exposedPort)
+
+            ports.bind(exposedPort, Ports.Binding.bindIpAndPort(request.hostName, request.bindedPort))
+            exposedPorts.add(exposedPort)
         }
 
         val creationResponse = DeploymentService.dockerClient.createContainerCmd(imageId)
-            .withPortBindings(ports)
-            .withIpv4Address(request?.hostName ?: "0.0.0.0")
+            .withExposedPorts(exposedPorts)
+            .withHostConfig(HostConfig.newHostConfig().withPortBindings(ports))
             .exec()
 
         val propertiesLocation = config().getNetworkConfigurationPath()
@@ -54,7 +57,7 @@ object DockerContainerManager
         {
             val key = config().getNetworkConfigurationProperty()
 
-            PropertiesNetworkConfiguration(key).also {
+            PropertiesNetworkConfiguration(propertiesLocation).also {
                 it.setPortInformation(key, request.bindedPort)
             }
         }
