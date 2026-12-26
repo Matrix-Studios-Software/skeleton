@@ -14,5 +14,8 @@ data class DeploymentTemplate(
     val containers: MutableList<String> = mutableListOf()
 )
 {
+    val imageTag: String
+        get() = "$id:1.0"
+
     fun getDockerfile(): File = File(directory!!).listFiles().first { it.isFile && it.name == "Dockerfile" }
 }

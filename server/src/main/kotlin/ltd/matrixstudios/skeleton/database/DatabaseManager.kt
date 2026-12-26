@@ -1,0 +1,34 @@
+package ltd.matrixstudios.skeleton.database
+
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import ltd.matrixstudios.skeleton.config
+import ltd.matrixstudios.skeleton.hosting.HostedServerTable
+import ltd.matrixstudios.skeleton.log
+import org.jetbrains.exposed.sql.Database
+import org.jetbrains.exposed.sql.SchemaUtils
+import org.jetbrains.exposed.sql.transactions.transaction
+
+object DatabaseManager
+{
+    private lateinit var dataSource: HikariDataSource
+
+    fun connect()
+    {
+        dataSource = HikariDataSource(HikariConfig().apply {
+            jdbcUrl = config().getDatabaseUrl()
+            username = config().getDatabaseUser()
+            password = config().getDatabasePassword()
+            maximumPoolSize = 10
+            poolName = "skeleton-database"
+        })
+
+        Database.connect(dataSource)
+
+        transaction {
+            SchemaUtils.create(HostedServerTable)
+        }
+
+        log("[Database] Connected to ${config().getDatabaseUrl()}")
+    }
+}

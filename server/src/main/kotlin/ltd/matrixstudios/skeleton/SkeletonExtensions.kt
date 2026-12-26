@@ -5,9 +5,13 @@ import com.google.gson.GsonBuilder
 import io.ktor.server.application.*
 import ltd.matrixstudios.skeleton.automation.routine.AutomaticScaleRoutine
 import ltd.matrixstudios.skeleton.configuration.SkeletonConfigurationService
+import ltd.matrixstudios.skeleton.database.DatabaseManager
 import ltd.matrixstudios.skeleton.core.HttpPassthroughManagement.configureHTTP
 import ltd.matrixstudios.skeleton.deployment.repository.RepositoryTemplateService
 import ltd.matrixstudios.skeleton.health.ContainerHealthRoutine
+import ltd.matrixstudios.skeleton.hosting.HostedServerService
+import ltd.matrixstudios.skeleton.hosting.routine.HostedServerReconcileRoutine
+import ltd.matrixstudios.skeleton.plugins.configureErrorHandling
 import ltd.matrixstudios.skeleton.plugins.configureMonitoring
 import ltd.matrixstudios.skeleton.plugins.configureSecurity
 import ltd.matrixstudios.skeleton.plugins.configureSerialization
@@ -22,6 +26,7 @@ val GSON: Gson = GsonBuilder()
 fun Application.module()
 {
     configureSerialization()
+    configureErrorHandling()
     configureMonitoring()
     configureHTTP()
     configureSecurity()
@@ -33,9 +38,12 @@ fun Application.module()
         config().getRedisPort(),
         config().getRedisPassword().takeUnless { it.isBlank() || it == "None" }
     )
+    DatabaseManager.connect()
     RepositoryTemplateService.loadFiles()
+    HostedServerService.prepare()
 
     ContainerHealthRoutine.start()
+    HostedServerReconcileRoutine.start()
     AutomaticScaleRoutine.startScaling()
 }
 

@@ -2,6 +2,7 @@ package ltd.matrixstudios.skeleton.configuration
 
 import ltd.matrixstudios.amber.configurations.annotate.EntryName
 import ltd.matrixstudios.amber.configurations.annotate.Intrinsic
+import ltd.matrixstudios.amber.configurations.annotate.primitives.DefaultDouble
 import ltd.matrixstudios.amber.configurations.annotate.primitives.DefaultInteger
 import ltd.matrixstudios.amber.configurations.annotate.primitives.DefaultString
 
@@ -46,4 +47,49 @@ interface SkeletonConfiguration
     @EntryName("redis-password")
     @DefaultString("None")
     fun getRedisPassword(): String
+
+    @Intrinsic
+    @EntryName("database-url")
+    @DefaultString("jdbc:postgresql://localhost:5432/skeleton")
+    fun getDatabaseUrl(): String
+
+    @Intrinsic
+    @EntryName("database-user")
+    @DefaultString("skeleton")
+    fun getDatabaseUser(): String
+
+    @Intrinsic
+    @EntryName("database-password")
+    @DefaultString("skeleton")
+    fun getDatabasePassword(): String
+
+    @Intrinsic
+    @EntryName("server-data-path")
+    @DefaultString("/srv/skeleton/servers")
+    fun getServerDataPath(): String
+
+    @Intrinsic
+    @EntryName("server-network")
+    @DefaultString("skeleton-mc")
+    fun getServerNetwork(): String
+
+    @Intrinsic
+    @EntryName("server-domain")
+    @DefaultString("freeagler.host")
+    fun getServerDomain(): String
+
+    @Intrinsic
+    @EntryName("server-memory-overhead-mb")
+    @DefaultInteger(512)
+    fun getServerMemoryOverheadMb(): Int
+
+    @Intrinsic
+    @EntryName("server-max-memory-mb")
+    @DefaultInteger(8192)
+    fun getServerMaxMemoryMb(): Int
+
+    @Intrinsic
+    @EntryName("server-max-cpu-cores")
+    @DefaultDouble(4.0)
+    fun getServerMaxCpuCores(): Double
 }
