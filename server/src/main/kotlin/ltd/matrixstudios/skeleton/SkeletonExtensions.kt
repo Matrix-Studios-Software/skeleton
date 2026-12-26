@@ -3,6 +3,8 @@ package ltd.matrixstudios.skeleton
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import io.ktor.server.application.*
+import ltd.matrixstudios.skeleton.auth.AuthSettings
+import ltd.matrixstudios.skeleton.auth.BearerAuthenticator
 import ltd.matrixstudios.skeleton.automation.routine.AutomaticScaleRoutine
 import ltd.matrixstudios.skeleton.configuration.SkeletonConfigurationService
 import ltd.matrixstudios.skeleton.database.DatabaseManager
@@ -25,14 +27,17 @@ val GSON: Gson = GsonBuilder()
 
 fun Application.module()
 {
+    SkeletonConfigurationService.load()
+
+    val authSettings = AuthSettings.fromConfig()
+
     configureSerialization()
     configureErrorHandling()
     configureMonitoring()
-    configureHTTP()
-    configureSecurity()
+    configureHTTP(authSettings.allowedOrigins)
+    configureSecurity(BearerAuthenticator(authSettings))
     configureRouting()
 
-    SkeletonConfigurationService.load()
     RedisDatabaseManager.load(
         config().getRedisHost(),
         config().getRedisPort(),

@@ -1,6 +1,7 @@
 package ltd.matrixstudios.skeleton.hosting
 
 import io.ktor.http.*
+import ltd.matrixstudios.skeleton.auth.Caller
 import ltd.matrixstudios.skeleton.config
 import ltd.matrixstudios.skeleton.deployment.repository.RepositoryTemplateService
 import ltd.matrixstudios.skeleton.deployment.targets.DeploymentTemplate
@@ -32,20 +33,34 @@ object HostedServerService
         .sortedBy { it.id }
         .map { TemplateView(it.id, it.name) }
 
-    fun list(ownerId: String?): List<HostedServerView>
+    fun list(caller: Caller, ownerId: String?): List<HostedServerView>
     {
-        val servers = if (ownerId == null) HostedServerRepository.findAll() else HostedServerRepository.findByOwner(ownerId)
+        val owner = when (caller)
+        {
+            Caller.Admin -> ownerId
+            is Caller.User ->
+            {
+                if (ownerId != null && ownerId != caller.id)
+                {
+                    throw HostingException(HttpStatusCode.Forbidden, "You can only list your own servers")
+                }
+
+                caller.id
+            }
+        }
+
+        val servers = if (owner == null) HostedServerRepository.findAll() else HostedServerRepository.findByOwner(owner)
         val statuses = HostedServerContainers.statusesByServerId()
 
         return servers.map { it.toView(statuses[it.id] ?: HostedServerContainers.MISSING_STATUS) }
     }
 
-    fun get(id: String): HostedServerView = findOrThrow(id).let { it.toView(statusOf(it)) }
+    fun get(caller: Caller, id: String): HostedServerView = findAccessibleOrThrow(caller, id).let { it.toView(statusOf(it)) }
 
-    fun create(request: CreateServerRequest): HostedServerView
+    fun create(caller: Caller, request: CreateServerRequest): HostedServerView
     {
         val slug = SlugPolicy.normalize(request.slug)
-        val ownerId = request.ownerId.trim()
+        val ownerId = ownerFor(caller, request.ownerId)
 
         SlugPolicy.problemWith(slug)?.let { throw HostingException(HttpStatusCode.BadRequest, it) }
 
@@ -102,7 +117,9 @@ object HostedServerService
         }
     }
 
-    fun start(id: String): HostedServerView = withLock(id) {
+    fun start(caller: Caller, id: String): HostedServerView = findAccessibleOrThrow(caller, id).let { startUnchecked(id) }
+
+    private fun startUnchecked(id: String): HostedServerView = withLock(id) {
         val server = findOrThrow(id).copy(desiredState = HostedServerState.RUNNING)
 
         HostedServerRepository.updateDesiredState(id, HostedServerState.RUNNING)
@@ -119,7 +136,9 @@ object HostedServerService
         server.toView(statusOf(server))
     }
 
-    fun stop(id: String): HostedServerView = withLock(id) {
+    fun stop(caller: Caller, id: String): HostedServerView = findAccessibleOrThrow(caller, id).let { stopUnchecked(id) }
+
+    private fun stopUnchecked(id: String): HostedServerView = withLock(id) {
         val server = findOrThrow(id).copy(desiredState = HostedServerState.STOPPED)
 
         HostedServerRepository.updateDesiredState(id, HostedServerState.STOPPED)
@@ -128,7 +147,9 @@ object HostedServerService
         server.toView(statusOf(server))
     }
 
-    fun restart(id: String): HostedServerView = withLock(id) {
+    fun restart(caller: Caller, id: String): HostedServerView = findAccessibleOrThrow(caller, id).let { restartUnchecked(id) }
+
+    private fun restartUnchecked(id: String): HostedServerView = withLock(id) {
         val server = findOrThrow(id).copy(desiredState = HostedServerState.RUNNING)
 
         HostedServerRepository.updateDesiredState(id, HostedServerState.RUNNING)
@@ -146,8 +167,10 @@ object HostedServerService
         server.toView(statusOf(server))
     }
 
-    fun delete(id: String)
+    fun delete(caller: Caller, id: String)
     {
+        findAccessibleOrThrow(caller, id)
+
         withLock(id) {
             val server = findOrThrow(id)
 
@@ -260,6 +283,34 @@ object HostedServerService
 
     private fun findOrThrow(id: String): HostedServer = HostedServerRepository.findById(id)
         ?: throw HostingException(HttpStatusCode.NotFound, "The server $id does not exist")
+
+    private fun findAccessibleOrThrow(caller: Caller, id: String): HostedServer
+    {
+        val server = findOrThrow(id)
+
+        if (caller is Caller.User && server.ownerId != caller.id)
+        {
+            throw HostingException(HttpStatusCode.NotFound, "The server $id does not exist")
+        }
+
+        return server
+    }
+
+    private fun ownerFor(caller: Caller, requested: String?): String = when (caller)
+    {
+        Caller.Admin -> requested?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw HostingException(HttpStatusCode.BadRequest, "ownerId is required when using the admin token")
+
+        is Caller.User ->
+        {
+            if (requested != null && requested != caller.id)
+            {
+                throw HostingException(HttpStatusCode.Forbidden, "You can only create servers for yourself")
+            }
+
+            caller.id
+        }
+    }
 
     private fun statusOf(server: HostedServer): String =
         HostedServerContainers.find(server.id)?.state ?: HostedServerContainers.MISSING_STATUS

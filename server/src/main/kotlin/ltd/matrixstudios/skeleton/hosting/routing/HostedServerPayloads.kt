@@ -5,7 +5,7 @@ import ltd.matrixstudios.skeleton.hosting.HostedServerState
 
 @Serializable
 data class CreateServerRequest(
-    val ownerId: String,
+    val ownerId: String? = null,
     val slug: String,
     val templateId: String,
     val memoryMb: Int,

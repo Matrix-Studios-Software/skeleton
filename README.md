@@ -50,7 +50,7 @@ If you wanted to have multiple replications per invocation, you just change `rep
 
 # Deploying
 
-We deploy instances by web requests. The route you must use is `http://your-host:your-port/deployment/images/{id}/launch` You must also provide a `DeploymentTemplate` in the request body:
+We deploy instances by web requests. The route you must use is `http://your-host:your-port/v1/deployment/images/{id}/launch`, sent with the admin token as `Authorization: Bearer <admin-token>`. You must also provide a `DeploymentTemplate` in the request body:
 ```yaml
 {
   "templateId": "my-server",
@@ -107,6 +107,46 @@ server {
 }
 ```
 
+## Authentication
+
+Every route under `/v1` needs `Authorization: Bearer <token>`, with one of two kinds of token:
+
+- **The admin token**, set with `admin-token`. It can use every route and act on any server.
+- **A user token** issued by the panel's backend: a JWT signed with HS256 using `user-token-secret`. Its `sub` is the user's id, and that id becomes the `ownerId` of their servers. It must have `iss` equal to `user-token-issuer`, `aud` equal to `user-token-audience`, and an `exp`. Keep it short-lived, such as 15 minutes.
+
+| Entry | Default | Purpose |
+| --- | --- | --- |
+| `admin-token` | `None` | At least 32 characters. While it is `None`, every admin route is refused. |
+| `user-token-secret` | `None` | At least 32 bytes, shared with the panel's backend. While it is `None`, every user token is refused. |
+| `user-token-issuer` | `https://eaglercrafthub.com` | Required `iss` of user tokens. |
+| `user-token-audience` | `https://api.freeagler.host` | Required `aud` of user tokens. |
+| `allowed-origins` | `https://eaglercrafthub.com` | Comma-separated origins allowed to call the API from a browser, such as `https://eaglercrafthub.com, http://localhost:3000`. A request with any other `Origin` is refused with `403`. |
+
+A user token only ever sees its owner's servers. Another user's server answers `404`, exactly like one that does not exist. The image, container and Redis routes need the admin token, and a user token gets `403` there.
+
+`allowed-origins` stops other websites from using the API from a visitor's browser. It cannot stop a script outside a browser, which can send any `Origin` it likes, so the tokens are what actually protect the API.
+
+Only the routes the panel needs should be public. On `api.freeagler.host`, forward those and refuse the rest:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name api.freeagler.host;
+
+    location ~ ^/v1/(servers|templates)(/|$) {
+        proxy_pass http://skeleton:6969;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+    }
+
+    location / {
+        return 404;
+    }
+}
+```
+
+Reach the admin routes over the node's private network or an SSH tunnel, such as `ssh -L 6969:localhost:6969 <node>`.
+
 ## API
 
 All routes are under `/v1` and use JSON. Errors are returned as `{"error": "..."}`.
@@ -114,7 +154,7 @@ All routes are under `/v1` and use JSON. Errors are returned as `{"error": "..."
 | Method | Route | Description |
 | --- | --- | --- |
 | `GET` | `/templates` | Templates a server can be created from |
-| `GET` | `/servers?ownerId=` | Servers, optionally for one owner |
+| `GET` | `/servers?ownerId=` | The caller's servers. The admin token lists every server, or one owner's with `ownerId`. |
 | `POST` | `/servers` | Create and start a server |
 | `GET` | `/servers/{id}` | One server |
 | `POST` | `/servers/{id}/start` | Start a server |
@@ -122,17 +162,18 @@ All routes are under `/v1` and use JSON. Errors are returned as `{"error": "..."
 | `POST` | `/servers/{id}/restart` | Restart a server |
 | `DELETE` | `/servers/{id}` | Stop and remove a server, moving its data to `.trash` |
 
-Creating a server:
+Creating a server with a user token:
 
 ```json
 {
-  "ownerId": "user-1",
   "slug": "myworld",
   "templateId": "eagler-1.8.8",
   "memoryMb": 1024,
   "cpuCores": 1.0
 }
 ```
+
+The server belongs to the token's user. With the admin token, `ownerId` is required and sets the owner.
 
 Every server route returns the server:
 
@@ -152,7 +193,5 @@ Every server route returns the server:
 ```
 
 `desiredState` is what was last requested. `status` is the container's state from Docker, or `missing`. Every 30 seconds Skeleton starts, stops or recreates containers so they match `desiredState`.
-
-These routes are not authenticated yet, so keep port 6969 private.
 
 
