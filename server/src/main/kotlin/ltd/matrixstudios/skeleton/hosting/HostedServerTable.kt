@@ -1,6 +1,6 @@
 package ltd.matrixstudios.skeleton.hosting
 
-import org.jetbrains.exposed.sql.Table
+import org.jetbrains.exposed.v1.core.Table
 
 object HostedServerTable : Table("hosted_servers")
 {

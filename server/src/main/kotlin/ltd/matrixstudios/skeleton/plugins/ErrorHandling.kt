@@ -19,6 +19,10 @@ fun Application.configureErrorHandling()
             call.respond(HttpStatusCode.BadRequest, ErrorResponse(cause.message ?: "The request was not valid"))
         }
 
+        exception<ContentTransformationException> { call, _ ->
+            call.respond(HttpStatusCode.UnsupportedMediaType, ErrorResponse("Send the request body as application/json"))
+        }
+
         status(HttpStatusCode.UnsupportedMediaType) { call, status ->
             call.respond(status, ErrorResponse("Send the request body as application/json"))
         }
