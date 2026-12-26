@@ -8,14 +8,12 @@ import ltd.matrixstudios.skeleton.configuration.SkeletonConfigurationService
 import ltd.matrixstudios.skeleton.core.HttpPassthroughManagement.configureHTTP
 import ltd.matrixstudios.skeleton.deployment.repository.RepositoryTemplateService
 import ltd.matrixstudios.skeleton.health.ContainerHealthRoutine
-import ltd.matrixstudios.skeleton.plugins.configureAdministration
 import ltd.matrixstudios.skeleton.plugins.configureMonitoring
 import ltd.matrixstudios.skeleton.plugins.configureSecurity
 import ltd.matrixstudios.skeleton.plugins.configureSerialization
 import ltd.matrixstudios.skeleton.redis.RedisDatabaseManager
 import ltd.matrixstudios.skeleton.route.SkeletonRoutingManager.configureRouting
 
-// use GSON to handle ambiguous object serialization
 val GSON: Gson = GsonBuilder()
     .setPrettyPrinting()
     .serializeNulls()
@@ -23,15 +21,18 @@ val GSON: Gson = GsonBuilder()
 
 fun Application.module()
 {
-    configureAdministration()
     configureSerialization()
     configureMonitoring()
     configureHTTP()
     configureSecurity()
     configureRouting()
 
-    RedisDatabaseManager.load("localhost", 6379, null)
     SkeletonConfigurationService.load()
+    RedisDatabaseManager.load(
+        config().getRedisHost(),
+        config().getRedisPort(),
+        config().getRedisPassword().takeUnless { it.isBlank() || it == "None" }
+    )
     RepositoryTemplateService.loadFiles()
 
     ContainerHealthRoutine.start()

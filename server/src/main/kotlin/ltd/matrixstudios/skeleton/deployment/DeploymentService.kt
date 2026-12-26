@@ -2,26 +2,39 @@ package ltd.matrixstudios.skeleton.deployment
 
 import com.github.dockerjava.api.DockerClient
 import com.github.dockerjava.core.DefaultDockerClientConfig
-import com.github.dockerjava.core.DockerClientConfig
 import com.github.dockerjava.core.DockerClientImpl
 import com.github.dockerjava.okhttp.OkDockerHttpClient
-import com.github.dockerjava.transport.DockerHttpClient
-import ltd.matrixstudios.skeleton.configuration.SkeletonConfigurationService
-
+import ltd.matrixstudios.skeleton.config
+import java.io.File
+import java.util.concurrent.TimeUnit
 
 object DeploymentService
 {
-    private val dockerConfig: DockerClientConfig = DefaultDockerClientConfig.createDefaultConfigBuilder()
-        .withDockerHost("unix:///var/run/docker.sock")
-        .withDockerTlsVerify(true)
-        .withDockerCertPath(SkeletonConfigurationService.config.getDockerCertPath())
-        .build()
+    val dockerClient: DockerClient by lazy { createClient() }
 
-    private val httpClient: DockerHttpClient = OkDockerHttpClient.Builder()
-        .dockerHost(dockerConfig.dockerHost)
-        .sslConfig(dockerConfig.sslConfig)
-        .connectTimeout(30)
-        .build()
+    private fun createClient(): DockerClient
+    {
+        val host = config().getDockerHost()
+        val certPath = config().getDockerCertPath()
+        val useTls = host.startsWith("tcp://") && File(certPath).isDirectory
 
-    val dockerClient: DockerClient = DockerClientImpl.getInstance(dockerConfig, httpClient)
+        val dockerConfig = DefaultDockerClientConfig.createDefaultConfigBuilder()
+            .withDockerHost(host)
+            .withDockerTlsVerify(useTls)
+            .apply {
+                if (useTls)
+                {
+                    withDockerCertPath(certPath)
+                }
+            }
+            .build()
+
+        val httpClient = OkDockerHttpClient.Builder()
+            .dockerHost(dockerConfig.dockerHost)
+            .sslConfig(dockerConfig.sslConfig)
+            .connectTimeout(TimeUnit.SECONDS.toMillis(30).toInt())
+            .build()
+
+        return DockerClientImpl.getInstance(dockerConfig, httpClient)
+    }
 }

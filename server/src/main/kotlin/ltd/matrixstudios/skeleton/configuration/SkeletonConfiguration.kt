@@ -2,6 +2,7 @@ package ltd.matrixstudios.skeleton.configuration
 
 import ltd.matrixstudios.amber.configurations.annotate.EntryName
 import ltd.matrixstudios.amber.configurations.annotate.Intrinsic
+import ltd.matrixstudios.amber.configurations.annotate.primitives.DefaultInteger
 import ltd.matrixstudios.amber.configurations.annotate.primitives.DefaultString
 
 interface SkeletonConfiguration
@@ -10,6 +11,11 @@ interface SkeletonConfiguration
     @EntryName("template-path")
     @DefaultString("JAR_PATH")
     fun getTemplatePath(): String
+
+    @Intrinsic
+    @EntryName("docker-host")
+    @DefaultString("unix:///var/run/docker.sock")
+    fun getDockerHost(): String
 
     @Intrinsic
     @EntryName("docker-cert")
@@ -25,4 +31,19 @@ interface SkeletonConfiguration
     @EntryName("network-configuration-property")
     @DefaultString("None")
     fun getNetworkConfigurationProperty(): String
+
+    @Intrinsic
+    @EntryName("redis-host")
+    @DefaultString("localhost")
+    fun getRedisHost(): String
+
+    @Intrinsic
+    @EntryName("redis-port")
+    @DefaultInteger(6379)
+    fun getRedisPort(): Int
+
+    @Intrinsic
+    @EntryName("redis-password")
+    @DefaultString("None")
+    fun getRedisPassword(): String
 }

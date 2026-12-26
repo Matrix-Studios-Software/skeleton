@@ -23,7 +23,6 @@ object RepositoryTemplateService
 
         for (child in children)
         {
-            // once filtered we treat as a json file
             val templateConfig = child.listFiles()?.firstOrNull { it.isFile && it.name == "template-config.json" }
                 ?: continue
 
@@ -40,7 +39,6 @@ object RepositoryTemplateService
                 parsedDeploymentTemplate.replicationProperties = replicationProperties
             }
 
-            // update directory
             parsedDeploymentTemplate.directory = child.path
 
             templates[parsedDeploymentTemplate.id] = parsedDeploymentTemplate
@@ -48,9 +46,8 @@ object RepositoryTemplateService
 
         for (target in templates.values)
         {
-            val image = DockerImageManager.listImages().firstOrNull { it.repoTags.contains(target.id + ":1.0") }
+            val image = DockerImageManager.listImages().firstOrNull { it.repoTags?.contains(target.id + ":1.0") == true }
 
-            // already has an image setup so you dont need to make another
             if (image != null)
             {
                 continue

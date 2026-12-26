@@ -8,14 +8,6 @@ import ltd.matrixstudios.skeleton.deployment.repository.RepositoryTemplateServic
 import ltd.matrixstudios.skeleton.formatId
 import java.io.File
 
-
-/**
- * Class created on 2/22/2024
-
- * @author 98ping
- * @project skeleton
- * @website https://solo.to/redis
- */
 object DockerImageManager
 {
     fun listImages(): List<Image> = DeploymentService.dockerClient.listImagesCmd().exec()
@@ -43,7 +35,7 @@ object DockerImageManager
     }
 
     fun getImageDataFromTag(tag: String): Image? = listImages().firstOrNull { image ->
-        image.repoTags.any { it.equals(tag, ignoreCase = true) }
+        image.repoTags?.any { it.equals(tag, ignoreCase = true) } == true
     }
 
     fun getTemplateBasedOnTag(tag: String) = RepositoryTemplateService
