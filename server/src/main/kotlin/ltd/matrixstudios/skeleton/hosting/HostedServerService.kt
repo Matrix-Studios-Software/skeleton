@@ -8,7 +8,7 @@ import ltd.matrixstudios.skeleton.hosting.routing.CreateServerRequest
 import ltd.matrixstudios.skeleton.hosting.routing.HostedServerView
 import ltd.matrixstudios.skeleton.hosting.routing.TemplateView
 import ltd.matrixstudios.skeleton.log
-import org.jetbrains.exposed.exceptions.ExposedSQLException
+import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock

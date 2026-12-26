@@ -1,20 +1,25 @@
 package ltd.matrixstudios.skeleton.redis
 
-import ltd.matrixstudios.skeleton.sync.ContainerBindingService
-import org.apache.commons.pool2.impl.GenericObjectPoolConfig
-import redis.clients.jedis.Jedis
-import redis.clients.jedis.JedisPool
+import redis.clients.jedis.DefaultJedisClientConfig
+import redis.clients.jedis.RedisClient
+import redis.clients.jedis.UnifiedJedis
 
 object RedisDatabaseManager
 {
-    private lateinit var pool: JedisPool
+    private lateinit var client: RedisClient
+
     fun load(host: String, port: Int, password: String?)
     {
-        pool = JedisPool(GenericObjectPoolConfig(), host, port, 2000, password)
+        client = RedisClient.builder()
+            .hostAndPort(host, port)
+            .clientConfig(
+                DefaultJedisClientConfig.builder()
+                    .timeoutMillis(2000)
+                    .password(password)
+                    .build()
+            )
+            .build()
     }
 
-    fun <T> useThenClose(action: (Jedis) -> T) = pool.resource.use {
-        action.invoke(it)
-    }
-
+    fun <T> useThenClose(action: (UnifiedJedis) -> T): T = action(client)
 }
