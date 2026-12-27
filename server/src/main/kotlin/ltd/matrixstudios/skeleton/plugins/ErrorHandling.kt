@@ -23,6 +23,10 @@ fun Application.configureErrorHandling()
             call.respond(HttpStatusCode.UnsupportedMediaType, ErrorResponse("Send the request body as application/json"))
         }
 
+        status(HttpStatusCode.Unauthorized) { call, status ->
+            call.respond(status, ErrorResponse("Send a valid bearer token in the Authorization header"))
+        }
+
         status(HttpStatusCode.UnsupportedMediaType) { call, status ->
             call.respond(status, ErrorResponse("Send the request body as application/json"))
         }

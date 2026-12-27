@@ -49,6 +49,31 @@ interface SkeletonConfiguration
     fun getRedisPassword(): String
 
     @Intrinsic
+    @EntryName("admin-token")
+    @DefaultString("None")
+    fun getAdminToken(): String
+
+    @Intrinsic
+    @EntryName("allowed-origins")
+    @DefaultString("https://eaglercrafthub.com")
+    fun getAllowedOrigins(): String
+
+    @Intrinsic
+    @EntryName("user-token-secret")
+    @DefaultString("None")
+    fun getUserTokenSecret(): String
+
+    @Intrinsic
+    @EntryName("user-token-issuer")
+    @DefaultString("https://eaglercrafthub.com")
+    fun getUserTokenIssuer(): String
+
+    @Intrinsic
+    @EntryName("user-token-audience")
+    @DefaultString("https://api.freeagler.host")
+    fun getUserTokenAudience(): String
+
+    @Intrinsic
     @EntryName("database-url")
     @DefaultString("jdbc:postgresql://localhost:5432/skeleton")
     fun getDatabaseUrl(): String
