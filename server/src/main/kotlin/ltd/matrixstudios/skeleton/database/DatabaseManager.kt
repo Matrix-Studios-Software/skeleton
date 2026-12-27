@@ -31,4 +31,8 @@ object DatabaseManager
 
         log("[Database] Connected to ${config().getDatabaseUrl()}")
     }
+
+    fun isHealthy(): Boolean = dataSource.connection.use { it.isValid(HEALTH_CHECK_TIMEOUT_SECONDS) }
+
+    private const val HEALTH_CHECK_TIMEOUT_SECONDS = 2
 }

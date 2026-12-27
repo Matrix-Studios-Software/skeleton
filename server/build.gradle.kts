@@ -16,6 +16,7 @@ dependencies {
     implementation("io.ktor:ktor-server-cors-jvm")
     implementation("io.ktor:ktor-server-auth-jvm")
     implementation("com.auth0:java-jwt:4.6.2")
+    implementation("org.jline:jline:4.7.1")
     implementation("io.ktor:ktor-server-netty-jvm")
     implementation("io.ktor:ktor-server-call-logging-jvm")
     implementation("io.ktor:ktor-server-metrics-jvm")
@@ -38,5 +39,15 @@ application {
     mainClass.set("ltd.matrixstudios.skeleton.SkeletonServer")
 
     val isDevelopment: Boolean = project.ext.has("development")
-    applicationDefaultJvmArgs = listOf("-Dio.ktor.development=$isDevelopment")
+    applicationDefaultJvmArgs = listOf("-Dio.ktor.development=$isDevelopment", "--enable-native-access=ALL-UNNAMED")
+}
+
+tasks.withType<Jar> {
+    manifest {
+        attributes("Enable-Native-Access" to "ALL-UNNAMED", "Enable-Final-Field-Mutation" to "ALL-UNNAMED")
+    }
+}
+
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }

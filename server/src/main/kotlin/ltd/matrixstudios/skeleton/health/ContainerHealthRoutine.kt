@@ -38,7 +38,7 @@ object ContainerHealthRoutine
         }
     }
 
-    private fun pruneStoppedReplicas()
+    fun pruneStoppedReplicas()
     {
         log("[Health] Checking all containers for a health report.")
 

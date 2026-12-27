@@ -40,6 +40,13 @@ object ContainerBindingService
             return@useThenClose result
         }
 
+    fun clearAll(): Long = RedisDatabaseManager.useThenClose { jedis ->
+        val templates = jedis.hlen(BINDINGS_KEY)
+
+        jedis.del(BINDINGS_KEY)
+        templates
+    }
+
     fun deleteContainerId(templateId: String): Long = RedisDatabaseManager.useThenClose { jedis ->
         jedis.hdel(BINDINGS_KEY, templateId.lowercase())
     }

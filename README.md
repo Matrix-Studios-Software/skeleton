@@ -194,4 +194,86 @@ Every server route returns the server:
 
 `desiredState` is what was last requested. `status` is the container's state from Docker, or `missing`. Every 30 seconds Skeleton starts, stops or recreates containers so they match `desiredState`.
 
+# Console
+
+Skeleton has an interactive console built in, so you can manage everything from the terminal it runs in. Build the jar and start it in a terminal on the node, inside `tmux` or `screen` so it keeps running after you disconnect:
+
+```shell
+./gradlew :server:buildFatJar
+cd server/build/libs
+java -jar server-all.jar
+```
+
+`skeleton-configuration.yaml` and the `targets` folder live next to the jar.
+
+- **Tab completion:** Tab completes commands, server slugs, templates, containers, images and loggers.
+- **History:** commands are kept in `.skeleton-history` next to the jar, and the arrow keys walk through them.
+- **Arguments:** quote anything that contains spaces, such as `server exec myworld sh -c "ls /data"`.
+- **Logs:** log lines from the rest of Skeleton print above the prompt instead of breaking the line you are typing. The request metrics are off by default. Turn them on with `loglevel skeleton.metrics info`.
+- **Confirmations:** commands that delete or restart something ask before they act.
+- **Shortcuts:** a group on its own lists it, so `servers` runs `server list`. `exit` and `quit` work like `stop`, and Ctrl+C clears the current line.
+- **No terminal:** without a terminal, such as under systemd, the console closes on its own and Skeleton keeps running. `./gradlew :server:run` also works, but without tab completion or history.
+
+`stop` shuts Skeleton down. Hosted servers are separate containers, so they keep running and players stay connected.
+
+Every command, as shown by `help`:
+
+```
+General:
+  help [group]               Show every command, or only one group's
+  status                     Show the health of Skeleton, Docker, Redis and Postgres
+  config                     Show the loaded configuration, with secrets hidden
+  loglevel [logger] [level]  Show log levels, or change one, such as loglevel skeleton.metrics info
+  reconcile                  Start, stop or recreate hosted servers to match their desired state now
+  health                     Run the legacy replica health check now
+  clear                      Clear the screen
+  stop                       Shut down Skeleton. Hosted servers keep running
+Server:
+  server list [owner]                                            List hosted servers, or only one owner's
+  server info <server>                                           Show everything about a hosted server
+  server create <owner> <slug> <template> <memoryMb> [cpuCores]  Create and start a hosted server
+  server start <server>                                          Start a hosted server
+  server stop <server>                                           Stop a hosted server gracefully, waiting up to 60 seconds
+  server restart <server>                                        Restart a hosted server
+  server delete <server>                                         Delete a hosted server and move its world to the trash
+  server logs <server> [lines]                                   Show the last lines of a hosted server's log, 50 by default
+  server follow <server>                                         Stream a hosted server's log until you press Enter
+  server stats <server>                                          Show a hosted server's CPU, memory, network and process use
+  server cmd <server> <command...>                               Send a command to the Minecraft console through rcon-cli
+  server exec <server> <program...>                              Run a program inside a hosted server's container
+  server resize <server> <memoryMb> [cpuCores]                   Change a hosted server's memory and CPU, which recreates its container
+  server recreate <server>                                       Recreate a hosted server's container, such as after a template rebuild. The world is kept
+  server transfer <server> <owner>                               Give a hosted server to another owner
+Template:
+  template list                List templates, whether their image is built, and how many servers use them
+  template info <template>     Show a template's image, folder and replication settings
+  template rebuild <template>  Rebuild a template's image from its Dockerfile
+  template reload              Load new templates from the targets folder and build their images
+Container:
+  container list [all]                List running Docker containers. Add all to include stopped ones
+  container info <container>          Show a container's full Docker inspection
+  container logs <container> [lines]  Show the last lines of a container's log, 50 by default
+  container follow <container>        Stream a container's log until you press Enter
+  container stats <container>         Show a container's CPU, memory, network and process use
+  container start <container>         Start a container that Skeleton does not manage as a hosted server
+  container stop <container>          Stop a container that Skeleton does not manage as a hosted server
+  container restart <container>       Restart a container that Skeleton does not manage as a hosted server
+  container kill <container>          Kill a container that Skeleton does not manage as a hosted server
+  container remove <container>        Remove a container that Skeleton does not manage as a hosted server
+Image:
+  image list                                                              List Docker images
+  image info <image>                                                      Show an image's details by tag or id
+  image launch <template> <hostPort> [containerPort] [hostIp] [replicas]  Launch legacy replicas of a template. Use random for hostPort to pick one
+Redis:
+  redis ping            Check the Redis connection and its round trip time
+  redis bindings        Show the legacy replica bindings stored in Redis
+  redis clear-bindings  Delete every legacy replica binding from Redis. Containers keep running
+Auth:
+  auth status                    Show how API requests are authenticated
+  auth token <userId> [minutes]  Create a user token for testing the API, valid for 15 minutes by default
+  auth secret [bytes]            Generate a random value for admin-token or user-token-secret
+Trash:
+  trash list          List the worlds of deleted servers that are still in the trash
+  trash purge [days]  Permanently delete trashed worlds older than a number of days, 7 by default. Use 0 for all
+```
 
