@@ -67,5 +67,9 @@ object SkeletonConfigurationService
         }
     }
 
+    fun configFolder(): File = codeLocation()
+
+    fun configFile(): File = File(codeLocation(), FILE_NAME)
+
     private fun codeLocation(): File = File(SkeletonServer::class.java.protectionDomain.codeSource.location.toURI()).parentFile
 }

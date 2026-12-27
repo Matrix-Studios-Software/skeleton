@@ -64,11 +64,7 @@ object HostedServerService
 
         SlugPolicy.problemWith(slug)?.let { throw HostingException(HttpStatusCode.BadRequest, it) }
 
-        if (ownerId.isEmpty() || ownerId.length > MAXIMUM_OWNER_ID_LENGTH)
-        {
-            throw HostingException(HttpStatusCode.BadRequest, "ownerId must be between 1 and $MAXIMUM_OWNER_ID_LENGTH characters")
-        }
-
+        validateOwner(ownerId)
         validateResources(request.memoryMb, request.cpuCores)
 
         val template = RepositoryTemplateService.templates[request.templateId]
@@ -167,6 +163,46 @@ object HostedServerService
         server.toView(statusOf(server))
     }
 
+    fun resize(caller: Caller, id: String, memoryMb: Int, cpuCores: Double): HostedServerView
+    {
+        findAccessibleOrThrow(caller, id)
+        validateResources(memoryMb, cpuCores)
+
+        return withLock(id) {
+            HostedServerRepository.updateResources(id, memoryMb, cpuCores)
+            recreateContainer(findOrThrow(id))
+        }
+    }
+
+    fun recreate(caller: Caller, id: String): HostedServerView
+    {
+        findAccessibleOrThrow(caller, id)
+
+        return withLock(id) { recreateContainer(findOrThrow(id)) }
+    }
+
+    fun transfer(caller: Caller, id: String, ownerId: String): HostedServerView
+    {
+        if (caller !is Caller.Admin)
+        {
+            throw HostingException(HttpStatusCode.Forbidden, "Only the admin token can transfer servers")
+        }
+
+        val owner = ownerId.trim()
+
+        validateOwner(owner)
+        findOrThrow(id)
+
+        return withLock(id) {
+            HostedServerRepository.updateOwner(id, owner)
+
+            val server = findOrThrow(id)
+
+            log("[Servers] Transferred ${server.slug} to $owner.")
+            server.toView(statusOf(server))
+        }
+    }
+
     fun delete(caller: Caller, id: String)
     {
         findAccessibleOrThrow(caller, id)
@@ -259,6 +295,31 @@ object HostedServerService
             }
 
             throw exception
+        }
+    }
+
+    private fun recreateContainer(server: HostedServer): HostedServerView
+    {
+        HostedServerContainers.find(server.id)?.let {
+            HostedServerContainers.stop(it.id)
+            HostedServerContainers.remove(it.id)
+        }
+
+        if (server.desiredState == HostedServerState.RUNNING)
+        {
+            HostedServerContainers.start(HostedServerContainers.create(server, templateFor(server)))
+        }
+
+        log("[Servers] Recreated the container for ${server.slug}.")
+
+        return server.toView(statusOf(server))
+    }
+
+    private fun validateOwner(ownerId: String)
+    {
+        if (ownerId.isEmpty() || ownerId.length > MAXIMUM_OWNER_ID_LENGTH)
+        {
+            throw HostingException(HttpStatusCode.BadRequest, "ownerId must be between 1 and $MAXIMUM_OWNER_ID_LENGTH characters")
         }
     }
 

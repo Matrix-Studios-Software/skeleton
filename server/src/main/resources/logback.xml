@@ -1,0 +1,13 @@
+<configuration>
+    <appender name="CONSOLE" class="ltd.matrixstudios.skeleton.console.ConsoleLogAppender">
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>%d{HH:mm:ss} %-5level %logger{24} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="skeleton.metrics" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

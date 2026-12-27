@@ -7,6 +7,7 @@ import ltd.matrixstudios.skeleton.auth.AuthSettings
 import ltd.matrixstudios.skeleton.auth.BearerAuthenticator
 import ltd.matrixstudios.skeleton.automation.routine.AutomaticScaleRoutine
 import ltd.matrixstudios.skeleton.configuration.SkeletonConfigurationService
+import ltd.matrixstudios.skeleton.console.SkeletonConsole
 import ltd.matrixstudios.skeleton.database.DatabaseManager
 import ltd.matrixstudios.skeleton.core.HttpPassthroughManagement.configureHTTP
 import ltd.matrixstudios.skeleton.deployment.repository.RepositoryTemplateService
@@ -50,6 +51,8 @@ fun Application.module()
     ContainerHealthRoutine.start()
     HostedServerReconcileRoutine.start()
     AutomaticScaleRoutine.startScaling()
+
+    SkeletonConsole.start()
 }
 
 fun config() = SkeletonConfigurationService.config
@@ -58,5 +61,5 @@ fun String.formatId(): String = "sha256:$this"
 
 fun log(message: String)
 {
-    println("[Skeleton] $message")
+    SkeletonConsole.printAbove("[Skeleton] $message")
 }

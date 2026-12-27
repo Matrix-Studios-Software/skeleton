@@ -35,6 +35,20 @@ object HostedServerContainers
 
     fun dataDirectory(serverId: String) = File(dataRoot(), serverId)
 
+    fun trashRoot() = File(dataRoot(), ".trash")
+
+    fun trashEntries(): List<TrashEntry> = trashRoot().listFiles()
+        ?.filter { it.isDirectory }
+        ?.map { folder ->
+            val separator = folder.name.lastIndexOf('-')
+            val deletedAt = folder.name.substring(separator + 1).toLongOrNull()
+            val serverId = if (deletedAt != null && separator > 0) folder.name.substring(0, separator) else folder.name
+
+            TrashEntry(folder, serverId, deletedAt ?: folder.lastModified())
+        }
+        ?.sortedBy { it.deletedAt }
+        .orEmpty()
+
     fun ensureNetwork()
     {
         val name = config().getServerNetwork()
@@ -141,7 +155,7 @@ object HostedServerContainers
             return
         }
 
-        val trash = File(dataRoot(), ".trash").apply { mkdirs() }
+        val trash = trashRoot().apply { mkdirs() }
         val target = File(trash, "$serverId-${System.currentTimeMillis()}")
 
         Files.move(source.toPath(), target.toPath())
@@ -152,3 +166,5 @@ object HostedServerContainers
         dataDirectory(serverId).deleteRecursively()
     }
 }
+
+data class TrashEntry(val folder: File, val serverId: String, val deletedAt: Long)

@@ -62,6 +62,25 @@ object HostedServerRepository
         }
     }
 
+    fun updateResources(id: String, memory: Int, cpu: Double)
+    {
+        transaction {
+            HostedServerTable.update({ HostedServerTable.id eq id }) {
+                it[memoryMb] = memory
+                it[cpuCores] = cpu
+            }
+        }
+    }
+
+    fun updateOwner(id: String, owner: String)
+    {
+        transaction {
+            HostedServerTable.update({ HostedServerTable.id eq id }) {
+                it[ownerId] = owner
+            }
+        }
+    }
+
     fun delete(id: String)
     {
         transaction {
